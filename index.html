@@ -1,0 +1,2711 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital CCTV — โรงเรียนหนองโกวิชาประสิทธิ์พิทยาคม</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- WebRTC P2P -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- TensorFlow.js & COCO-SSD (AI Person Counter) -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --subtle: #f4f4f5;
+      --border: #e4e4e7;
+      --text: #18181b;
+      --muted: #71717a;
+      --accent: #18181b;
+      --accent-hover: #27272a;
+      --green: #16a34a;
+      --green-soft: #dcfce7;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ==================== ACCESS GATE (LOGIN FIRST) ==================== */
+    .gate-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: var(--bg);
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 30px 26px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.04);
+    }
+
+    .gate-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--subtle);
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+
+    .gate-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .gate-title {
+      margin: 0 0 6px;
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .gate-sub {
+      margin: 0 0 22px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-wrap input {
+      padding-right: 64px;
+    }
+
+    .input-toggle {
+      position: absolute;
+      right: 8px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .input-toggle:hover {
+      background: var(--subtle);
+      color: var(--text);
+    }
+
+    /* ==================== HEADER & NAV ==================== */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 13px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 600;
+      font-size: 0.96rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .role-pill {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--subtle);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .role-pill.admin {
+      background: var(--text);
+      color: #ffffff;
+      border-color: var(--text);
+    }
+
+    .admin-nav {
+      max-width: 1200px;
+      margin: 16px auto 0;
+      padding: 0 20px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--text);
+      color: #ffffff;
+      border-color: var(--text);
+    }
+
+    /* ==================== LAYOUT & CARDS ==================== */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .container-narrow {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 940px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.93rem;
+      font-weight: 600;
+    }
+
+    .card-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    /* ==================== VIDEO STAGE ==================== */
+    .video-stage {
+      position: relative;
+      width: 100%;
+      background: #09090b;
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 290px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      line-height: 0;
+    }
+
+    .video-wrap video {
+      width: 100%;
+      height: auto;
+      display: block;
+      transition: filter 0.12s linear, transform 0.18s ease;
+    }
+
+    .video-wrap canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .video-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #a1a1aa;
+      font-size: 0.88rem;
+      gap: 6px;
+      pointer-events: none;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .hud-top, .hud-bottom {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .hud-top { top: 12px; }
+    .hud-bottom { bottom: 12px; }
+
+    .pill {
+      background: rgba(9, 9, 11, 0.72);
+      backdrop-filter: blur(6px);
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #a1a1aa;
+    }
+    .pill-dot.live { background: #22c55e; animation: pulse 1.6s infinite; }
+    .pill-dot.rec { background: #ef4444; animation: pulse 1.1s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+    /* ==================== FORMS & CONTROLS ==================== */
+    .field { margin-bottom: 12px; }
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 560px) {
+      .field-row { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 500;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus { border-color: var(--text); }
+    input[readonly] { background: var(--subtle); color: var(--muted); }
+    input[type="range"] { width: 100%; accent-color: var(--text); cursor: pointer; }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--subtle);
+      font-size: 0.82rem;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .check-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--text);
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.83rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.15s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:hover:not(:disabled) { background: var(--subtle); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-full { width: 100%; padding: 11px 16px; font-size: 0.9rem; }
+    .btn-primary { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-danger { background: var(--red); color: #ffffff; border-color: var(--red); }
+    .btn-danger:hover:not(:disabled) { filter: brightness(0.92); }
+    .btn-success { background: var(--green); color: #ffffff; border-color: var(--green); }
+    .btn-success:hover:not(:disabled) { filter: brightness(0.92); }
+    .btn-sm { padding: 6px 10px; font-size: 0.77rem; }
+
+    /* ==================== STATS, LISTS & STATUS ==================== */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .stat {
+      background: var(--subtle);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-val { font-size: 1.32rem; font-weight: 700; line-height: 1.2; }
+    .stat-lbl { font-size: 0.73rem; color: var(--muted); margin-top: 3px; }
+
+    .status-line {
+      margin-top: 12px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--subtle);
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .status-line.ok { background: var(--green-soft); color: #166534; }
+    .status-line.err { background: var(--red-soft); color: #991b1b; }
+
+    .hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      margin-bottom: 4px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 14px 0;
+    }
+
+    .file-list {
+      margin-top: 12px;
+      max-height: 250px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 0.79rem;
+    }
+    .file-name { font-weight: 500; word-break: break-all; }
+    .file-meta { font-size: 0.71rem; color: var(--muted); margin-top: 2px; }
+
+    .log-box {
+      max-height: 145px;
+      overflow-y: auto;
+      background: var(--subtle);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      line-height: 1.5;
+    }
+
+    .progress {
+      width: 100%;
+      height: 6px;
+      background: var(--subtle);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 10px;
+      display: none;
+    }
+    .progress-bar { height: 100%; width: 0%; background: var(--text); transition: width 0.1s linear; }
+
+    .user-bar {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .user-bar .field { margin-bottom: 0; flex: 1; min-width: 180px; }
+
+    .loc-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.79rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 0. ACCESS GATE (REQUIRED BEFORE CAMERA) ==================== -->
+  <section class="gate-screen" id="authGate">
+    <form class="gate-card" onsubmit="handleAccessSubmit(event)">
+      <div class="gate-badge">
+        <span class="gate-dot"></span>
+        <span>Digital CCTV System</span>
+      </div>
+      <h1 class="gate-title">ยืนยันรหัสเข้าใช้งาน</h1>
+      <p class="gate-sub">โรงเรียนหนองโกวิชาประสิทธิ์พิทยาคม<br>กรุณากรอกรหัสผ่านเพื่อเข้าสู่ระบบกล้องตามสิทธิ์ของคุณ</p>
+
+      <div class="field">
+        <label for="authCodeInput">รหัสผ่านเข้าใช้งาน (User / Admin)</label>
+        <div class="input-wrap">
+          <input
+            type="password"
+            id="authCodeInput"
+            placeholder="กรอกรหัสผ่าน..."
+            autocomplete="off"
+            required
+            autofocus
+          />
+          <button type="button" class="input-toggle" id="btnToggleCodeVis" onclick="toggleGatePassword()">แสดง</button>
+        </div>
+      </div>
+
+      <div class="status-line err hidden" id="authError" style="margin-top:0; margin-bottom:14px;"></div>
+
+      <button type="submit" class="btn btn-primary btn-full">เข้าสู่หน้ากล้อง</button>
+    </form>
+  </section>
+
+  <!-- ==================== MAIN APPLICATION SHELL ==================== -->
+  <div id="appShell" class="hidden">
+
+    <header>
+      <div class="header-inner">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <div>
+            <div class="brand-title">Digital CCTV Monitor</div>
+            <div class="brand-sub" id="headerSchoolSub">โรงเรียนหนองโกวิชาประสิทธิ์พิทยาคม</div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <span class="role-pill" id="roleBadge">สิทธิ์: User</span>
+          <button class="btn btn-sm" onclick="logoutSystem()">ออกจากระบบ</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Admin Mode Switcher -->
+    <nav class="admin-nav hidden" id="adminNav">
+      <button class="tab-btn active" id="navHost" onclick="switchAdminTab('host')">ควบคุมกล้อง & ตั้งค่าทั้งหมด (เครื่องต่อกล้อง)</button>
+      <button class="tab-btn" id="navRemote" onclick="switchAdminTab('remote')">ดูภาพ & ตั้งค่าระยะไกล + เปิดย้อนหลัง (Admin)</button>
+    </nav>
+
+    <!-- ==================== 1. USER VIEW (NORMAL VIEW ONLY) ==================== -->
+    <main class="container-narrow hidden" id="viewUser">
+      <div class="card">
+        <div class="user-bar">
+          <div class="field">
+            <label for="userRoomId">รหัสห้องกล้อง (Room ID)</label>
+            <input type="text" id="userRoomId" value="nongko-cam01" placeholder="ระบุรหัสห้องกล้อง" />
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnUserConnect" onclick="connectAsUser()">ดูภาพสด</button>
+            <button class="btn btn-danger hidden" id="btnUserDisconnect" onclick="disconnectUser()">หยุดดู</button>
+            <button class="btn" onclick="toggleFullscreen('userVideoBox')">เต็มจอ</button>
+          </div>
+        </div>
+
+        <div class="video-stage" id="userVideoBox">
+          <div class="video-wrap">
+            <video id="userVideo" autoplay playsinline muted></video>
+            <canvas id="userCanvas"></canvas>
+          </div>
+          <div class="video-placeholder" id="userPlaceholder">
+            <div>พร้อมรับชมภาพสด</div>
+            <div style="font-size:0.78rem; color:#71717a;">กดปุ่ม "ดูภาพสด" เพื่อเชื่อมต่อกล้อง</div>
+          </div>
+          <div class="hud-top">
+            <span class="pill" id="userLivePill"><span class="pill-dot"></span> ออฟไลน์</span>
+            <span class="pill hidden" id="userPersonPill">บุคคล: 0 คน</span>
+          </div>
+        </div>
+
+        <div class="loc-footer">
+          <span id="userLocationText">สถานที่: โรงเรียนหนองโกวิชาประสิทธิ์พิทยาคม</span>
+          <span id="userStatus">สถานะ: พร้อมเชื่อมต่อ</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== 2. ADMIN HOST VIEW (FULL CONTROL ON CAMERA PC) ==================== -->
+    <main class="container hidden" id="viewAdminHost">
+      <div class="grid">
+        <!-- Left Column -->
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">ภาพสดจากกล้องคอมพิวเตอร์</h3>
+              <span class="card-meta" id="hostClock">--:--:--</span>
+            </div>
+
+            <div class="video-stage" id="hostVideoBox">
+              <div class="video-wrap">
+                <video id="hostVideo" autoplay playsinline muted></video>
+                <canvas id="hostCanvas"></canvas>
+              </div>
+              <div class="video-placeholder" id="hostPlaceholder">
+                <div>กล้องยังไม่เปิดทำงาน</div>
+                <div style="font-size:0.78rem; color:#71717a;">ตั้งค่ากล้องด้านขวาแล้วกด "เปิดกล้อง & ออนไลน์"</div>
+              </div>
+              <div class="hud-top">
+                <span class="pill" id="hostPersonPill">บุคคล: 0 คน</span>
+                <span class="pill hidden" id="hostRecPill"><span class="pill-dot rec"></span> กำลังบันทึก</span>
+              </div>
+              <div class="hud-bottom">
+                <span class="pill" id="hostLocationPill">โรงเรียนหนองโกวิชาประสิทธิ์พิทยาคม · รอยืนยันพิกัด</span>
+              </div>
+            </div>
+
+            <div class="stats">
+              <div class="stat">
+                <div class="stat-val" id="hostCountNow">0</div>
+                <div class="stat-lbl">บุคคลขณะนี้</div>
+              </div>
+              <div class="stat">
+                <div class="stat-val" id="hostCountMax">0</div>
+                <div class="stat-lbl">สูงสุดที่พบ</div>
+              </div>
+              <div class="stat">
+                <div class="stat-val" id="hostViewers">0</div>
+                <div class="stat-lbl">ผู้ชมออนไลน์</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">เครื่องเล่นวิดีโอย้อนหลัง (ในเครื่องนี้)</h3>
+              <span class="card-meta" id="hostPlaybackName">ยังไม่ได้เลือกไฟล์</span>
+            </div>
+            <video id="hostPlaybackVideo" controls playsinline style="width:100%; border-radius:10px; background:#09090b; max-height:360px;"></video>
+          </div>
+        </div>
+
+        <!-- Right Column: Full Admin Settings -->
+        <div>
+          <!-- 1. Camera, Resolution, Audio & Access -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">1. ตั้งค่ากล้องและห้องออนไลน์</h3>
+              <button class="btn btn-sm" onclick="populateCameras()">รีเฟรชกล้อง</button>
+            </div>
+            <div class="field">
+              <label for="cameraSelect">เลือกกล้องเว็บแคม</label>
+              <select id="cameraSelect"></select>
+            </div>
+            <div class="field-row">
+              <div>
+                <label for="resSelect">ความละเอียดภาพ</label>
+                <select id="resSelect">
+                  <option value="640x480">480p (640×480 ประหยัดเน็ต)</option>
+                  <option value="1280x720" selected>720p HD (1280×720 แนะนำ)</option>
+                  <option value="1920x1080">1080p Full HD (1920×1080)</option>
+                </select>
+              </div>
+              <div>
+                <label for="hostRoomId">รหัสห้องกล้อง (Room ID)</label>
+                <input type="text" id="hostRoomId" value="nongko-cam01" placeholder="เช่น nongko-cam01" />
+              </div>
+            </div>
+
+            <label class="check-row">
+              <span>เปิดเสียงไมโครโฟนร่วมกับภาพ</span>
+              <input type="checkbox" id="audioToggle" />
+            </label>
+            <label class="check-row">
+              <span>อนุญาตให้สิทธิ์ User เข้าชมภาพสด</span>
+              <input type="checkbox" id="allowUserToggle" checked onchange="handleUserAccessPolicyChange()" />
+            </label>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnStartHost" onclick="startHost()">เปิดกล้อง & ออนไลน์</button>
+              <button class="btn btn-danger hidden" id="btnStopHost" onclick="stopHost()">ปิดกล้อง</button>
+              <button class="btn btn-sm" onclick="captureHostSnapshot()">แคปภาพ</button>
+            </div>
+            <div class="status-line" id="hostStatus">สถานะ: ยังไม่ได้เริ่มทำงาน</div>
+          </div>
+
+          <!-- 2. School Location & GPS Verification -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">2. ยืนยันพิกัดสถานที่ (Admin)</h3>
+            </div>
+            <div class="field">
+              <label for="schoolNameInput">ชื่อสถานที่</label>
+              <input type="text" id="schoolNameInput" value="โรงเรียนหนองโกวิชาประสิทธิ์พิทยาคม" />
+            </div>
+            <div class="field-row">
+              <div>
+                <label for="gpsLatInput">ละติจูด (Latitude)</label>
+                <input type="number" step="0.000001" id="gpsLatInput" placeholder="รอจับพิกัด GPS" />
+              </div>
+              <div>
+                <label for="gpsLngInput">ลองจิจูด (Longitude)</label>
+                <input type="number" step="0.000001" id="gpsLngInput" placeholder="รอจับพิกัด GPS" />
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn" id="btnCaptureGps" onclick="captureAdminGps()">จับพิกัด GPS ปัจจุบัน</button>
+              <button class="btn btn-success" id="btnConfirmGps" onclick="confirmAdminLocation()">ยืนยันและบันทึกพิกัด</button>
+            </div>
+            <div class="status-line" id="gpsConfirmStatus">ยังไม่ได้ยืนยันพิกัดละติจูด/ลองจิจูด</div>
+            <div class="hint" id="gpsAccuracyText"></div>
+            <div class="hint">
+              <a id="gpsMapLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden" style="color:var(--text); font-weight:500;">เปิดตรวจพิกัดบน Google Maps ↗</a>
+            </div>
+          </div>
+
+          <!-- 3. Image Tuning (Synced to all viewers) -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">3. ตั้งค่าความสว่างและภาพ</h3>
+              <button class="btn btn-sm" onclick="applyImagePreset('normal')">รีเซ็ตภาพ</button>
+            </div>
+
+            <div class="field">
+              <div class="slider-head">
+                <span>ความสว่าง (Brightness)</span>
+                <strong id="hostBrightVal">100%</strong>
+              </div>
+              <input type="range" id="hostBrightSlider" min="30" max="250" value="100" oninput="updateHostVisualsFromUI(true)" />
+            </div>
+
+            <div class="field">
+              <div class="slider-head">
+                <span>คอนทราสต์ (Contrast)</span>
+                <strong id="hostContrastVal">100%</strong>
+              </div>
+              <input type="range" id="hostContrastSlider" min="50" max="200" value="100" oninput="updateHostVisualsFromUI(true)" />
+            </div>
+
+            <div class="field">
+              <div class="slider-head">
+                <span>ความสดสี (Saturation)</span>
+                <strong id="hostSatVal">100%</strong>
+              </div>
+              <input type="range" id="hostSatSlider" min="0" max="200" value="100" oninput="updateHostVisualsFromUI(true)" />
+            </div>
+
+            <div class="field">
+              <label for="hostFlipSelect">การกลับด้านภาพ</label>
+              <select id="hostFlipSelect" onchange="updateHostVisualsFromUI(true)">
+                <option value="none">ปกติ</option>
+                <option value="mirror">กลับด้านซ้าย-ขวา (Mirror)</option>
+                <option value="rotate180">กลับหัว 180° (ติดกล้องกลับหัว)</option>
+              </select>
+            </div>
+
+            <div class="btn-row">
+              <button class="btn btn-sm" onclick="applyImagePreset('normal')">ปกติ</button>
+              <button class="btn btn-sm" onclick="applyImagePreset('bright')">เพิ่มแสง 165%</button>
+              <button class="btn btn-sm" onclick="applyImagePreset('night')">โหมดกลางคืน (ขาว-ดำ)</button>
+            </div>
+          </div>
+
+          <!-- 4. AI Person Detection Controls -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">4. ตั้งค่า AI ตรวจจับและนับบุคคล</h3>
+            </div>
+
+            <div class="field">
+              <div class="slider-head">
+                <span>เกณฑ์ความมั่นใจ (Confidence)</span>
+                <strong id="aiConfVal">45%</strong>
+              </div>
+              <input type="range" id="aiConfSlider" min="25" max="85" value="45" oninput="document.getElementById('aiConfVal').textContent = this.value + '%'" />
+            </div>
+
+            <div class="field">
+              <label for="aiIntervalSelect">ความถี่ในการคำนวณภาพ</label>
+              <select id="aiIntervalSelect">
+                <option value="180">เร็ว (5-6 ครั้ง/วินาที)</option>
+                <option value="300" selected>สมดุล (3-4 ครั้ง/วินาที แนะนำ)</option>
+                <option value="600">ประหยัดเครื่อง (1-2 ครั้ง/วินาที)</option>
+              </select>
+            </div>
+
+            <label class="check-row">
+              <span>แสดงกรอบและจำนวนคนบนหน้าจอ User</span>
+              <input type="checkbox" id="showAiToUsersToggle" checked onchange="syncAiVisibility()" />
+            </label>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnToggleAI" onclick="toggleHostAI()" disabled>เปิด AI ตรวจจับบุคคล</button>
+              <button class="btn" onclick="resetMaxCount()">รีเซ็ตค่าสูงสุด</button>
+            </div>
+            <div class="hint" id="aiStatusText">AI: พร้อมโหลดโมเดล COCO-SSD เมื่อเปิดใช้งาน</div>
+          </div>
+
+          <!-- 5. Custom Storage Folder & Recording -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">5. ที่เก็บไฟล์ & บันทึกย้อนหลัง</h3>
+            </div>
+            <div class="field-row">
+              <div>
+                <label for="recSegmentSec">แบ่งไฟล์ทุกๆ</label>
+                <select id="recSegmentSec">
+                  <option value="30">30 วินาที</option>
+                  <option value="60" selected>1 นาที (แนะนำ)</option>
+                  <option value="180">3 นาที</option>
+                  <option value="300">5 นาที</option>
+                  <option value="600">10 นาที</option>
+                </select>
+              </div>
+              <div>
+                <label for="recBitrateSelect">คุณภาพไฟล์บันทึก</label>
+                <select id="recBitrateSelect">
+                  <option value="800000">ประหยัดพื้นที่ (800 Kbps)</option>
+                  <option value="1400000" selected>สมดุล (1.4 Mbps แนะนำ)</option>
+                  <option value="2500000">คมชัดสูง (2.5 Mbps)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="folderNameInput">โฟลเดอร์ที่เลือกเก็บไฟล์ (แนะนำเลือก F:\Digitalcctv)</label>
+              <input type="text" id="folderNameInput" value="ยังไม่ได้เลือกโฟลเดอร์" readonly />
+            </div>
+
+            <div class="btn-row">
+              <button class="btn" id="btnPickFolder" onclick="pickSaveFolder()">เลือกโฟลเดอร์เก็บไฟล์</button>
+              <button class="btn btn-success hidden" id="btnReconnectFolder" onclick="reconnectSavedFolder()">เชื่อมโฟลเดอร์เดิม</button>
+              <button class="btn btn-danger" id="btnRecord" onclick="toggleRecording()" disabled>เริ่มบันทึก</button>
+              <button class="btn btn-sm" onclick="refreshHostFiles()">รีเฟรช</button>
+            </div>
+            <div class="hint">
+              ใช้ Google Chrome หรือ Microsoft Edge กดเลือกโฟลเดอร์ (เช่น <strong>F:\Digitalcctv</strong>) ระบบจะจำโฟลเดอร์เดิมไว้ให้เชื่อมต่อได้ไวในครั้งถัดไป
+            </div>
+
+            <div class="file-list" id="hostFileList">
+              <div class="hint">ยังไม่มีรายการไฟล์</div>
+            </div>
+          </div>
+
+          <!-- 6. Logs -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">บันทึกการทำงานของระบบ</h3>
+              <button class="btn btn-sm" onclick="document.getElementById('hostLog').innerHTML = ''">ล้างบันทึก</button>
+            </div>
+            <div class="log-box" id="hostLog"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== 3. ADMIN REMOTE VIEW ==================== -->
+    <main class="container hidden" id="viewAdminRemote">
+      <div class="grid">
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">ภาพสดระยะไกล (สิทธิ์ Admin)</h3>
+              <span class="card-meta" id="remoteConnPill">ยังไม่เชื่อมต่อ</span>
+            </div>
+
+            <div class="video-stage" id="remoteVideoBox">
+              <div class="video-wrap">
+                <video id="remoteVideo" autoplay playsinline muted></video>
+                <canvas id="remoteCanvas"></canvas>
+              </div>
+              <div class="video-placeholder" id="remotePlaceholder">
+                <div>รอเชื่อมต่อกล้องระยะไกล</div>
+              </div>
+              <div class="hud-top">
+                <span class="pill" id="remotePersonPill">บุคคล: 0 คน</span>
+              </div>
+            </div>
+
+            <div class="loc-footer">
+              <span id="remoteLocationText">สถานที่: โรงเรียนหนองโกวิชาประสิทธิ์พิทยาคม</span>
+              <div class="btn-row">
+                <button class="btn btn-sm" onclick="captureRemoteSnapshot()">แคปภาพ</button>
+                <button class="btn btn-sm" id="btnRemoteBoxes" onclick="toggleRemoteBoxes()">ซ่อนกรอบ AI</button>
+                <button class="btn btn-sm" onclick="toggleFullscreen('remoteVideoBox')">เต็มจอ</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">เปิดดูภาพย้อนหลัง (ดึงไฟล์จากคอมที่ต่อกล้อง)</h3>
+              <div class="btn-row">
+                <span class="card-meta" id="remotePlaybackStatus">เลือกไฟล์ด้านขวา</span>
+                <button class="btn btn-sm hidden" id="btnRemoteDownloadFile" onclick="downloadRemoteLoadedVideo()">ดาวน์โหลดไฟล์นี้</button>
+              </div>
+            </div>
+            <video id="remotePlaybackVideo" controls playsinline style="width:100%; border-radius:10px; background:#09090b; max-height:360px;"></video>
+            <div class="progress" id="remoteProgressWrap">
+              <div class="progress-bar" id="remoteProgressFill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <!-- Remote Connect -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">1. เชื่อมต่อกล้องระยะไกล (Admin)</h3>
+            </div>
+            <div class="field">
+              <label for="remoteRoomId">รหัสห้องกล้อง (Room ID)</label>
+              <input type="text" id="remoteRoomId" value="nongko-cam01" />
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnRemoteConnect" onclick="connectAsAdminRemote()">เชื่อมต่อ</button>
+              <button class="btn btn-danger hidden" id="btnRemoteDisconnect" onclick="disconnectAdminRemote()">ตัดการเชื่อมต่อ</button>
+            </div>
+            <div class="status-line" id="remoteStatus">สถานะ: พร้อมเชื่อมต่อ</div>
+          </div>
+
+          <!-- Remote Visual Settings -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">2. ควบคุมภาพและความสว่างระยะไกล</h3>
+            </div>
+            <div class="field">
+              <div class="slider-head">
+                <span>ความสว่าง (Brightness)</span>
+                <strong id="remoteBrightVal">100%</strong>
+              </div>
+              <input type="range" id="remoteBrightSlider" min="30" max="250" value="100" oninput="sendRemoteVisuals()" />
+            </div>
+            <div class="field">
+              <div class="slider-head">
+                <span>คอนทราสต์ (Contrast)</span>
+                <strong id="remoteContrastVal">100%</strong>
+              </div>
+              <input type="range" id="remoteContrastSlider" min="50" max="200" value="100" oninput="sendRemoteVisuals()" />
+            </div>
+            <div class="field">
+              <div class="slider-head">
+                <span>ความสดสี (Saturation)</span>
+                <strong id="remoteSatVal">100%</strong>
+              </div>
+              <input type="range" id="remoteSatSlider" min="0" max="200" value="100" oninput="sendRemoteVisuals()" />
+            </div>
+            <div class="field">
+              <label for="remoteFlipSelect">การกลับด้านภาพ</label>
+              <select id="remoteFlipSelect" onchange="sendRemoteVisuals()">
+                <option value="none">ปกติ</option>
+                <option value="mirror">กลับด้านซ้าย-ขวา (Mirror)</option>
+                <option value="rotate180">กลับหัว 180°</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-sm" onclick="applyRemotePreset('normal')">ปกติ</button>
+              <button class="btn btn-sm" onclick="applyRemotePreset('bright')">เพิ่มแสง 165%</button>
+              <button class="btn btn-sm" onclick="applyRemotePreset('night')">กลางคืน</button>
+            </div>
+          </div>
+
+          <!-- Remote Playback File List -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">3. ไฟล์ย้อนหลังในโฟลเดอร์เครื่องกล้อง</h3>
+              <button class="btn btn-sm" id="btnRemoteFetchFiles" onclick="requestRemoteFileList()" disabled>โหลดรายการ</button>
+            </div>
+            <div class="file-list" id="remoteFileList">
+              <div class="hint">เชื่อมต่อกล้องเพื่อดึงรายการไฟล์ย้อนหลัง</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+<script>
+  "use strict";
+
+  // ==================== ACCESS CODES & CONFIGURATION ====================
+  const ACCESS_CODES = {
+    USER: "DG123456",
+    ADMIN: "DG66440763"
+  };
+
+  const DEFAULT_SCHOOL_NAME = "โรงเรียนหนองโกวิชาประสิทธิ์พิทยาคม";
+  const PEER_PREFIX = "nongko-digitalcctv-v3-";
+  const LOCATION_STORAGE_KEY = "nongko_cctv_location_v3";
+  const SESSION_ROLE_KEY = "nongko_cctv_role_v3";
+  const SESSION_CODE_KEY = "nongko_cctv_code_v3";
+  const IDB_NAME = "nongko_digitalcctv_db";
+  const IDB_STORE = "handles";
+
+  const PEER_OPTIONS = {
+    debug: 1,
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    }
+  };
+
+  // ==================== APPLICATION STATE ====================
+  let currentRole = null; // null | "user" | "admin"
+  let currentAccessCode = null;
+  let adminTab = "host";  // "host" | "remote"
+
+  // Host state
+  let hostPeer = null;
+  let localStream = null;
+  let wakeLock = null;
+  let connectedClients = new Map(); // peerId -> { conn, role }
+  let dirHandle = null;
+  let savedDirHandleCandidate = null;
+  let mediaRecorder = null;
+  let recTimer = null;
+  let isRecording = false;
+  let hostLocation = loadSavedLocation();
+  let lastGpsAccuracy = null;
+
+  let videoSettings = {
+    brightness: 100,
+    contrast: 100,
+    saturation: 100,
+    flip: "none"
+  };
+
+  // AI state
+  let cocoModel = null;
+  let aiRunning = false;
+  let aiLoopTimer = null;
+  let lastPersonCount = 0;
+  let maxPersonCount = 0;
+  let lastAiPayload = { count: 0, boxes: [], vw: 640, vh: 480 };
+
+  // User viewer state
+  let userPeer = null;
+  let userConn = null;
+  let userCall = null;
+  let userFlipState = "none";
+
+  // Admin remote viewer state
+  let remotePeer = null;
+  let remoteConn = null;
+  let remoteCall = null;
+  let showRemoteBoxes = true;
+  let remoteFlipState = "none";
+  let incomingFileMeta = null;
+  let incomingChunks = [];
+  let receivedChunkCount = 0;
+  let remoteLoadedBlobUrl = null;
+  let remoteLoadedFileName = "";
+
+  // ==================== INITIALIZATION ====================
+  window.addEventListener("load", () => {
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get("room");
+    if (roomParam) {
+      const clean = sanitizeRoom(roomParam);
+      document.getElementById("userRoomId").value = clean;
+      document.getElementById("hostRoomId").value = clean;
+      document.getElementById("remoteRoomId").value = clean;
+    }
+
+    // คืนค่าเซสชันหากรีเฟรชหน้าในแท็บเดิม
+    const savedRole = sessionStorage.getItem(SESSION_ROLE_KEY);
+    const savedCode = sessionStorage.getItem(SESSION_CODE_KEY);
+    if (
+      (savedRole === "admin" && savedCode === ACCESS_CODES.ADMIN) ||
+      (savedRole === "user" && savedCode === ACCESS_CODES.USER)
+    ) {
+      enterAppWithRole(savedRole, savedCode);
+    }
+
+    setInterval(() => {
+      const clockEl = document.getElementById("hostClock");
+      if (clockEl) clockEl.textContent = new Date().toLocaleString("th-TH");
+    }, 1000);
+  });
+
+  // ==================== ACCESS GATE LOGIC ====================
+  function toggleGatePassword() {
+    const input = document.getElementById("authCodeInput");
+    const btn = document.getElementById("btnToggleCodeVis");
+    if (input.type === "password") {
+      input.type = "text";
+      btn.textContent = "ซ่อน";
+    } else {
+      input.type = "password";
+      btn.textContent = "แสดง";
+    }
+  }
+
+  function handleAccessSubmit(event) {
+    event.preventDefault();
+    const input = document.getElementById("authCodeInput");
+    const errEl = document.getElementById("authError");
+    const code = input.value.trim();
+
+    if (code === ACCESS_CODES.ADMIN) {
+      errEl.classList.add("hidden");
+      sessionStorage.setItem(SESSION_ROLE_KEY, "admin");
+      sessionStorage.setItem(SESSION_CODE_KEY, code);
+      enterAppWithRole("admin", code);
+    } else if (code === ACCESS_CODES.USER) {
+      errEl.classList.add("hidden");
+      sessionStorage.setItem(SESSION_ROLE_KEY, "user");
+      sessionStorage.setItem(SESSION_CODE_KEY, code);
+      enterAppWithRole("user", code);
+    } else {
+      errEl.textContent = "รหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
+      errEl.classList.remove("hidden");
+      input.focus();
+      input.select();
+    }
+  }
+
+  function enterAppWithRole(role, code) {
+    currentRole = role;
+    currentAccessCode = code;
+
+    document.getElementById("authGate").classList.add("hidden");
+    document.getElementById("appShell").classList.remove("hidden");
+
+    renderRoleUI();
+
+    if (role === "admin") {
+      renderHostLocationUI();
+      populateCameras();
+      checkSavedFolderHandle();
+    }
+  }
+
+  function logoutSystem() {
+    if (currentRole === "admin" && localStream) {
+      const ok = confirm("กล้องกำลังออนไลน์อยู่ การออกจากระบบจะปิดกล้องทันที ต้องการดำเนินการต่อหรือไม่?");
+      if (!ok) return;
+      stopHost();
+    }
+    disconnectUser();
+    disconnectAdminRemote();
+
+    currentRole = null;
+    currentAccessCode = null;
+    sessionStorage.removeItem(SESSION_ROLE_KEY);
+    sessionStorage.removeItem(SESSION_CODE_KEY);
+
+    document.getElementById("appShell").classList.add("hidden");
+    document.getElementById("authGate").classList.remove("hidden");
+    document.getElementById("authCodeInput").value = "";
+    document.getElementById("authError").classList.add("hidden");
+    setTimeout(() => document.getElementById("authCodeInput").focus(), 40);
+  }
+
+  function renderRoleUI() {
+    const badge = document.getElementById("roleBadge");
+    const adminNav = document.getElementById("adminNav");
+    const viewUser = document.getElementById("viewUser");
+    const viewHost = document.getElementById("viewAdminHost");
+    const viewRemote = document.getElementById("viewAdminRemote");
+
+    if (currentRole === "admin") {
+      badge.textContent = "สิทธิ์: Admin";
+      badge.classList.add("admin");
+      adminNav.classList.remove("hidden");
+      viewUser.classList.add("hidden");
+      viewHost.classList.toggle("hidden", adminTab !== "host");
+      viewRemote.classList.toggle("hidden", adminTab !== "remote");
+    } else {
+      badge.textContent = "สิทธิ์: User";
+      badge.classList.remove("admin");
+      adminNav.classList.add("hidden");
+      viewUser.classList.remove("hidden");
+      viewHost.classList.add("hidden");
+      viewRemote.classList.add("hidden");
+    }
+  }
+
+  function switchAdminTab(tab) {
+    if (currentRole !== "admin") return;
+    adminTab = tab;
+    document.getElementById("navHost").classList.toggle("active", tab === "host");
+    document.getElementById("navRemote").classList.toggle("active", tab === "remote");
+    renderRoleUI();
+  }
+
+  // ==================== UTILITIES ====================
+  function sanitizeRoom(id) {
+    return String(id || "").trim().toLowerCase().replace(/[^a-z0-9-_]/g, "") || "nongko-cam01";
+  }
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / 1048576).toFixed(2) + " MB";
+  }
+
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function toggleFullscreen(elId) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (!document.fullscreenElement) {
+      if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } else {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  function addHostLog(msg) {
+    const box = document.getElementById("hostLog");
+    if (!box) return;
+    const row = document.createElement("div");
+    row.textContent = `[${new Date().toLocaleTimeString("th-TH")}] ${msg}`;
+    box.prepend(row);
+    while (box.children.length > 80) box.lastChild.remove();
+  }
+
+  function getTransformCss(flipMode) {
+    if (flipMode === "mirror") return "scaleX(-1)";
+    if (flipMode === "rotate180") return "rotate(180deg)";
+    return "none";
+  }
+
+  function applyVisualSettingsToVideo(videoEl, settings) {
+    if (!videoEl || !settings) return;
+    const b = clamp(settings.brightness, 30, 250, 100);
+    const c = clamp(settings.contrast, 50, 200, 100);
+    const s = clamp(settings.saturation, 0, 200, 100);
+    videoEl.style.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+    videoEl.style.transform = getTransformCss(settings.flip);
+  }
+
+  function clamp(val, min, max, fallback) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function clearCanvas(canvasId) {
+    const c = document.getElementById(canvasId);
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    if (ctx) ctx.clearRect(0, 0, c.width, c.height);
+  }
+
+  function drawDetectionBoxes(canvasId, boxes, vw, vh, flipMode) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !vw || !vh) return;
+    if (canvas.width !== vw) canvas.width = vw;
+    if (canvas.height !== vh) canvas.height = vh;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, vw, vh);
+
+    const lineW = Math.max(2, Math.round(vw / 360));
+    const fontSize = Math.max(13, Math.round(vw / 52));
+    ctx.lineWidth = lineW;
+    ctx.font = `600 ${fontSize}px "Noto Sans Thai", sans-serif`;
+
+    boxes.forEach((item, idx) => {
+      if (!Array.isArray(item.bbox) || item.bbox.length !== 4) return;
+      let [x, y, w, h] = item.bbox;
+
+      // ปรับพิกัดกรอบให้ตรงกับภาพที่ถูกกลับด้าน โดยที่ตัวหนังสือยังคงอ่านปกติ
+      if (flipMode === "mirror") {
+        x = vw - x - w;
+      } else if (flipMode === "rotate180") {
+        x = vw - x - w;
+        y = vh - y - h;
+      }
+
+      const pct = Math.round((item.score || 0) * 100);
+      const label = `บุคคล #${idx + 1} (${pct}%)`;
+
+      ctx.strokeStyle = "#22c55e";
+      ctx.strokeRect(x, y, w, h);
+
+      const textW = ctx.measureText(label).width + 12;
+      const textH = fontSize + 8;
+      const boxY = y - textH > 0 ? y - textH : y;
+
+      ctx.fillStyle = "rgba(22, 163, 74, 0.9)";
+      ctx.fillRect(x, boxY, textW, textH);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(label, x + 6, boxY + fontSize + 1);
+    });
+  }
+
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  // ==================== INDEXEDDB (REMEMBER F:\Digitalcctv HANDLE) ====================
+  function openHandleDB() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error("IndexedDB unavailable"));
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+          req.result.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveDirHandleToDB(handle) {
+    try {
+      const db = await openHandleDB();
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(handle, "recordDir");
+    } catch (_) {}
+  }
+
+  async function loadDirHandleFromDB() {
+    try {
+      const db = await openHandleDB();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, "readonly");
+        const req = tx.objectStore(IDB_STORE).get("recordDir");
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function checkSavedFolderHandle() {
+    const saved = await loadDirHandleFromDB();
+    if (!saved) return;
+    savedDirHandleCandidate = saved;
+
+    try {
+      const perm = await saved.queryPermission({ mode: "readwrite" });
+      if (perm === "granted") {
+        dirHandle = saved;
+        document.getElementById("folderNameInput").value = dirHandle.name;
+        document.getElementById("btnReconnectFolder").classList.add("hidden");
+        await refreshHostFiles();
+        addHostLog(`เชื่อมต่อโฟลเดอร์เดิมอัตโนมัติ: ${dirHandle.name}`);
+      } else {
+        document.getElementById("folderNameInput").value = `${saved.name} (กด "เชื่อมโฟลเดอร์เดิม" เพื่อยืนยันสิทธิ์)`;
+        const btn = document.getElementById("btnReconnectFolder");
+        btn.textContent = `เชื่อมโฟลเดอร์เดิม (${saved.name})`;
+        btn.classList.remove("hidden");
+      }
+    } catch (_) {}
+  }
+
+  async function reconnectSavedFolder() {
+    if (!savedDirHandleCandidate) return;
+    try {
+      const perm = await savedDirHandleCandidate.requestPermission({ mode: "readwrite" });
+      if (perm === "granted") {
+        dirHandle = savedDirHandleCandidate;
+        document.getElementById("folderNameInput").value = dirHandle.name;
+        document.getElementById("btnReconnectFolder").classList.add("hidden");
+        addHostLog(`ยืนยันสิทธิ์เข้าถึงโฟลเดอร์สำเร็จ: ${dirHandle.name}`);
+        await refreshHostFiles();
+      }
+    } catch (err) {
+      alert("ไม่สามารถเข้าถึงโฟลเดอร์เดิมได้ กรุณากด 'เลือกโฟลเดอร์เก็บไฟล์' ใหม่");
+    }
+  }
+
+  // ==================== LOCATION & GPS CONFIRMATION (ADMIN) ====================
+  function loadSavedLocation() {
+    try {
+      const raw = localStorage.getItem(LOCATION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.schoolName === "string") return parsed;
+      }
+    } catch (_) {}
+    return {
+      schoolName: DEFAULT_SCHOOL_NAME,
+      lat: null,
+      lng: null,
+      accuracy: null,
+      confirmed: false,
+      confirmedAt: null
+    };
+  }
+
+  function formatLocationSummary(loc) {
+    const name = (loc && loc.schoolName) ? loc.schoolName : DEFAULT_SCHOOL_NAME;
+    if (!loc || !loc.confirmed || loc.lat === null || loc.lng === null) {
+      return `${name} · รอยืนยันพิกัดจาก Admin`;
+    }
+    return `${name} · พิกัด ${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)} (ยืนยันโดย Admin)`;
+  }
+
+  function renderHostLocationUI() {
+    const nameInput = document.getElementById("schoolNameInput");
+    const latInput = document.getElementById("gpsLatInput");
+    const lngInput = document.getElementById("gpsLngInput");
+    const statusEl = document.getElementById("gpsConfirmStatus");
+    const accEl = document.getElementById("gpsAccuracyText");
+    const mapLink = document.getElementById("gpsMapLink");
+    const hudPill = document.getElementById("hostLocationPill");
+
+    nameInput.value = hostLocation.schoolName || DEFAULT_SCHOOL_NAME;
+    document.getElementById("headerSchoolSub").textContent = hostLocation.schoolName || DEFAULT_SCHOOL_NAME;
+    hudPill.textContent = formatLocationSummary(hostLocation);
+
+    if (hostLocation.confirmed && hostLocation.lat !== null && hostLocation.lng !== null) {
+      latInput.value = hostLocation.lat.toFixed(6);
+      lngInput.value = hostLocation.lng.toFixed(6);
+      statusEl.className = "status-line ok";
+      statusEl.textContent =
+        `ยืนยันพิกัดแล้ว: ${hostLocation.lat.toFixed(6)}, ${hostLocation.lng.toFixed(6)} (เมื่อ ${hostLocation.confirmedAt})`;
+      accEl.textContent = hostLocation.accuracy
+        ? `ความแม่นยำขณะจับพิกัด: ±${Math.round(hostLocation.accuracy)} เมตร`
+        : "";
+      mapLink.href = `https://www.google.com/maps?q=${hostLocation.lat},${hostLocation.lng}`;
+      mapLink.classList.remove("hidden");
+    } else {
+      statusEl.className = "status-line";
+      statusEl.textContent = "ยังไม่ได้ยืนยันพิกัดละติจูด/ลองจิจูดของโรงเรียน";
+      mapLink.classList.add("hidden");
+    }
+  }
+
+  function captureAdminGps() {
+    if (currentRole !== "admin") return;
+    if (!("geolocation" in navigator)) {
+      alert("เบราว์เซอร์นี้ไม่รองรับการจับพิกัด GPS");
+      return;
+    }
+
+    const btn = document.getElementById("btnCaptureGps");
+    const statusEl = document.getElementById("gpsConfirmStatus");
+    const accEl = document.getElementById("gpsAccuracyText");
+
+    btn.disabled = true;
+    btn.textContent = "กำลังจับพิกัด...";
+    statusEl.className = "status-line";
+    statusEl.textContent = "กำลังดึงค่าละติจูดและลองจิจูดจากอุปกรณ์...";
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        btn.disabled = false;
+        btn.textContent = "จับพิกัด GPS ปัจจุบัน";
+
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        lastGpsAccuracy = pos.coords.accuracy || null;
+
+        document.getElementById("gpsLatInput").value = lat.toFixed(6);
+        document.getElementById("gpsLngInput").value = lng.toFixed(6);
+
+        let distText = "";
+        if (hostLocation.confirmed && hostLocation.lat !== null && hostLocation.lng !== null) {
+          const dist = haversineMeters(hostLocation.lat, hostLocation.lng, lat, lng);
+          distText = ` · ห่างจากพิกัดเดิม ${dist} เมตร`;
+        }
+
+        statusEl.textContent = `จับพิกัดได้แล้ว (${lat.toFixed(6)}, ${lng.toFixed(6)}) — กด "ยืนยันและบันทึกพิกัด"`;
+        accEl.textContent = `ความแม่นยำ GPS: ±${Math.round(lastGpsAccuracy || 0)} เมตร${distText}`;
+
+        const mapLink = document.getElementById("gpsMapLink");
+        mapLink.href = `https://www.google.com/maps?q=${lat},${lng}`;
+        mapLink.classList.remove("hidden");
+        addHostLog(`จับพิกัด GPS สำเร็จ: ${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+      },
+      (err) => {
+        btn.disabled = false;
+        btn.textContent = "จับพิกัด GPS ปัจจุบัน";
+        statusEl.className = "status-line err";
+        const msgMap = {
+          1: "ไม่ได้รับอนุญาตให้เข้าถึงตำแหน่ง (กรุณากดอนุญาต Location บนเบราว์เซอร์)",
+          2: "ไม่สามารถระบุตำแหน่งได้ในขณะนี้",
+          3: "หมดเวลาในการจับพิกัด GPS กรุณาลองใหม่"
+        };
+        statusEl.textContent = msgMap[err.code] || "จับพิกัดไม่สำเร็จ";
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+
+  function confirmAdminLocation() {
+    if (currentRole !== "admin") return;
+    const schoolName = document.getElementById("schoolNameInput").value.trim() || DEFAULT_SCHOOL_NAME;
+    const lat = parseFloat(document.getElementById("gpsLatInput").value);
+    const lng = parseFloat(document.getElementById("gpsLngInput").value);
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      alert("กรุณากด 'จับพิกัด GPS ปัจจุบัน' หรือกรอกค่าละติจูด/ลองจิจูดให้ถูกต้องก่อนยืนยัน");
+      return;
+    }
+
+    hostLocation = {
+      schoolName,
+      lat: Number(lat.toFixed(6)),
+      lng: Number(lng.toFixed(6)),
+      accuracy: lastGpsAccuracy,
+      confirmed: true,
+      confirmedAt: new Date().toLocaleString("th-TH")
+    };
+
+    try {
+      localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(hostLocation));
+    } catch (_) {}
+
+    renderHostLocationUI();
+    broadcastToAll({ type: "LOCATION_UPDATE", location: hostLocation });
+    addHostLog(`Admin ยืนยันพิกัดแล้ว: ${hostLocation.schoolName} (${hostLocation.lat}, ${hostLocation.lng})`);
+  }
+
+  // ==================== CAMERA ENUMERATION ====================
+  async function populateCameras() {
+    const select = document.getElementById("cameraSelect");
+    if (!select || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cams = devices.filter((d) => d.kind === "videoinput");
+      const prevVal = select.value;
+      select.innerHTML = "";
+      if (cams.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "ไม่พบกล้องเว็บแคม";
+        select.appendChild(opt);
+        return;
+      }
+      cams.forEach((cam, idx) => {
+        const opt = document.createElement("option");
+        opt.value = cam.deviceId;
+        opt.textContent = cam.label || `กล้องเว็บแคม #${idx + 1}`;
+        select.appendChild(opt);
+      });
+      if (prevVal && Array.from(select.options).some((o) => o.value === prevVal)) {
+        select.value = prevVal;
+      }
+    } catch (_) {
+      select.innerHTML = `<option value="">กล้องเริ่มต้น (Default)</option>`;
+    }
+  }
+
+  // ==================== HOST: CAMERA & WEBRTC SERVER ====================
+  async function startHost() {
+    if (currentRole !== "admin") return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert("เบราว์เซอร์นี้ไม่รองรับการเปิดกล้อง หรือไม่ได้เปิดผ่าน HTTPS");
+      return;
+    }
+
+    const roomClean = sanitizeRoom(document.getElementById("hostRoomId").value);
+    document.getElementById("hostRoomId").value = roomClean;
+    const deviceId = document.getElementById("cameraSelect").value;
+    const [wStr, hStr] = (document.getElementById("resSelect").value || "1280x720").split("x");
+    const wantAudio = document.getElementById("audioToggle").checked;
+
+    const videoConstraint = {
+      width: { ideal: parseInt(wStr, 10) || 1280 },
+      height: { ideal: parseInt(hStr, 10) || 720 }
+    };
+    if (deviceId) videoConstraint.deviceId = { exact: deviceId };
+
+    const statusEl = document.getElementById("hostStatus");
+    statusEl.className = "status-line";
+    statusEl.textContent = "สถานะ: กำลังเปิดกล้อง...";
+
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({
+        video: videoConstraint,
+        audio: wantAudio
+      });
+
+      const videoEl = document.getElementById("hostVideo");
+      videoEl.srcObject = localStream;
+      applyVisualSettingsToVideo(videoEl, videoSettings);
+      await videoEl.play().catch(() => {});
+      document.getElementById("hostPlaceholder").classList.add("hidden");
+      await populateCameras();
+
+      if ("wakeLock" in navigator) {
+        try { wakeLock = await navigator.wakeLock.request("screen"); } catch (_) {}
+      }
+
+      if (hostPeer) {
+        try { hostPeer.destroy(); } catch (_) {}
+        hostPeer = null;
+      }
+
+      hostPeer = new Peer(PEER_PREFIX + roomClean, PEER_OPTIONS);
+
+      hostPeer.on("open", () => {
+        statusEl.className = "status-line ok";
+        statusEl.textContent = `ออนไลน์แล้ว · Room ID: ${roomClean} (${wStr}×${hStr})`;
+        document.getElementById("btnStartHost").classList.add("hidden");
+        document.getElementById("btnStopHost").classList.remove("hidden");
+        document.getElementById("btnToggleAI").disabled = false;
+        document.getElementById("btnRecord").disabled = false;
+        addHostLog(`เปิดกล้องออนไลน์สำเร็จ (Room: ${roomClean}, ${wStr}x${hStr})`);
+      });
+
+      hostPeer.on("connection", (conn) => handleIncomingClient(conn));
+
+      hostPeer.on("error", (err) => {
+        statusEl.className = "status-line err";
+        statusEl.textContent =
+          err.type === "unavailable-id"
+            ? "Room ID นี้กำลังถูกใช้งานอยู่ กรุณาเปลี่ยนชื่อห้องหรือรอสักครู่"
+            : `ข้อผิดพลาดเครือข่าย: ${err.type}`;
+        addHostLog(`Peer Error: ${err.type}`);
+      });
+    } catch (err) {
+      statusEl.className = "status-line err";
+      statusEl.textContent = `เปิดกล้องไม่สำเร็จ: ${err.message}`;
+    }
+  }
+
+  function stopHost() {
+    if (isRecording) toggleRecording();
+    if (aiRunning) toggleHostAI();
+
+    connectedClients.forEach(({ conn }) => {
+      try { conn.close(); } catch (_) {}
+    });
+    connectedClients.clear();
+    updateViewerCount();
+
+    if (localStream) {
+      localStream.getTracks().forEach((t) => t.stop());
+      localStream = null;
+    }
+    if (hostPeer) {
+      try { hostPeer.destroy(); } catch (_) {}
+      hostPeer = null;
+    }
+    if (wakeLock) {
+      wakeLock.release().catch(() => {});
+      wakeLock = null;
+    }
+
+    const hostVideo = document.getElementById("hostVideo");
+    if (hostVideo) hostVideo.srcObject = null;
+    document.getElementById("hostPlaceholder").classList.remove("hidden");
+    clearCanvas("hostCanvas");
+
+    document.getElementById("btnStartHost").classList.remove("hidden");
+    document.getElementById("btnStopHost").classList.add("hidden");
+    document.getElementById("btnToggleAI").disabled = true;
+    document.getElementById("btnRecord").disabled = true;
+
+    const statusEl = document.getElementById("hostStatus");
+    statusEl.className = "status-line";
+    statusEl.textContent = "สถานะ: ปิดกล้องแล้ว";
+    addHostLog("ปิดกล้องและตัดการเชื่อมต่อทั้งหมดแล้ว");
+  }
+
+  function handleUserAccessPolicyChange() {
+    const allowed = document.getElementById("allowUserToggle").checked;
+    addHostLog(allowed ? "เปิดอนุญาตให้ User เข้าชมภาพสด" : "ปิดสิทธิ์การเข้าชมของ User ชั่วคราว");
+    if (!allowed) {
+      connectedClients.forEach((client, peerId) => {
+        if (client.role === "user") {
+          try {
+            client.conn.send({ type: "FORCE_DISCONNECT", message: "Admin ปิดการเข้าชมสำหรับ User ชั่วคราว" });
+            setTimeout(() => { try { client.conn.close(); } catch (_) {} }, 150);
+          } catch (_) {}
+          connectedClients.delete(peerId);
+        }
+      });
+      updateViewerCount();
+    }
+  }
+
+  function handleIncomingClient(conn) {
+    conn.on("data", async (data) => {
+      if (!data || typeof data !== "object" || !data.type) return;
+
+      if (data.type === "AUTH") {
+        const code = String(data.accessCode || "").trim();
+        let role = null;
+
+        if (code === ACCESS_CODES.ADMIN) {
+          role = "admin";
+        } else if (code === ACCESS_CODES.USER) {
+          if (!document.getElementById("allowUserToggle").checked) {
+            conn.send({ type: "AUTH_FAIL", message: "ขณะนี้ Admin ปิดการเข้าชมสำหรับ User ชั่วคราว" });
+            setTimeout(() => { try { conn.close(); } catch (_) {} }, 250);
+            return;
+          }
+          role = "user";
+        } else {
+          conn.send({ type: "AUTH_FAIL", message: "รหัสผ่านไม่ถูกต้อง" });
+          setTimeout(() => { try { conn.close(); } catch (_) {} }, 250);
+          return;
+        }
+
+        connectedClients.set(conn.peer, { conn, role });
+        updateViewerCount();
+
+        const showToUsers = document.getElementById("showAiToUsersToggle").checked;
+        conn.send({
+          type: "AUTH_OK",
+          role,
+          visuals: videoSettings,
+          location: hostLocation,
+          aiRunning: role === "admin" ? aiRunning : (aiRunning && showToUsers),
+          aiData: (role === "admin" || showToUsers) ? lastAiPayload : null
+        });
+
+        addHostLog(`เชื่อมต่อใหม่ (${role === "admin" ? "Admin" : "User"})`);
+
+        if (localStream && hostPeer) {
+          hostPeer.call(conn.peer, localStream);
+        }
+        return;
+      }
+
+      const client = connectedClients.get(conn.peer);
+      if (!client || client.role !== "admin") return;
+
+      // คำสั่งเฉพาะสิทธิ์ Admin เท่านั้น
+      if (data.type === "SET_VISUALS" && data.visuals) {
+        applyVisualsToHostUI(data.visuals, true);
+        addHostLog(`Admin ระยะไกลอัปเดตค่าภาพ (สว่าง ${videoSettings.brightness}%)`);
+      }
+
+      if (data.type === "LIST_FILES") {
+        const files = await getFolderFiles();
+        conn.send({
+          type: "FILE_LIST",
+          files,
+          error: dirHandle ? null : "เครื่องที่ต่อกล้องยังไม่ได้เลือกโฟลเดอร์เก็บไฟล์"
+        });
+      }
+
+      if (data.type === "GET_FILE" && typeof data.name === "string") {
+        sendFileToAdminRemote(conn, data.name);
+      }
+    });
+
+    conn.on("close", () => {
+      if (connectedClients.delete(conn.peer)) {
+        updateViewerCount();
+        addHostLog("ผู้ชมตัดการเชื่อมต่อ");
+      }
+    });
+  }
+
+  function updateViewerCount() {
+    document.getElementById("hostViewers").textContent = connectedClients.size;
+  }
+
+  function broadcastToAll(payload, adminOnly = false) {
+    connectedClients.forEach(({ conn, role }) => {
+      if (adminOnly && role !== "admin") return;
+      if (conn && conn.open) {
+        try { conn.send(payload); } catch (_) {}
+      }
+    });
+  }
+
+  // ==================== VISUAL SETTINGS (HOST) ====================
+  function updateHostVisualsFromUI(syncToClients) {
+    videoSettings = {
+      brightness: clamp(document.getElementById("hostBrightSlider").value, 30, 250, 100),
+      contrast: clamp(document.getElementById("hostContrastSlider").value, 50, 200, 100),
+      saturation: clamp(document.getElementById("hostSatSlider").value, 0, 200, 100),
+      flip: document.getElementById("hostFlipSelect").value || "none"
+    };
+    applyVisualsToHostUI(videoSettings, syncToClients);
+  }
+
+  function applyVisualsToHostUI(settings, syncToClients) {
+    videoSettings = {
+      brightness: clamp(settings.brightness, 30, 250, 100),
+      contrast: clamp(settings.contrast, 50, 200, 100),
+      saturation: clamp(settings.saturation, 0, 200, 100),
+      flip: ["none", "mirror", "rotate180"].includes(settings.flip) ? settings.flip : "none"
+    };
+
+    document.getElementById("hostBrightSlider").value = videoSettings.brightness;
+    document.getElementById("hostBrightVal").textContent = `${videoSettings.brightness}%`;
+    document.getElementById("hostContrastSlider").value = videoSettings.contrast;
+    document.getElementById("hostContrastVal").textContent = `${videoSettings.contrast}%`;
+    document.getElementById("hostSatSlider").value = videoSettings.saturation;
+    document.getElementById("hostSatVal").textContent = `${videoSettings.saturation}%`;
+    document.getElementById("hostFlipSelect").value = videoSettings.flip;
+
+    applyVisualSettingsToVideo(document.getElementById("hostVideo"), videoSettings);
+    applyVisualSettingsToVideo(document.getElementById("hostPlaybackVideo"), {
+      ...videoSettings,
+      flip: "none"
+    });
+
+    if (syncToClients) {
+      broadcastToAll({ type: "VISUALS_UPDATE", visuals: videoSettings });
+    }
+  }
+
+  function applyImagePreset(preset) {
+    if (preset === "normal") {
+      applyVisualsToHostUI({ brightness: 100, contrast: 100, saturation: 100, flip: videoSettings.flip }, true);
+    } else if (preset === "bright") {
+      applyVisualsToHostUI({ brightness: 165, contrast: 110, saturation: 100, flip: videoSettings.flip }, true);
+    } else if (preset === "night") {
+      applyVisualsToHostUI({ brightness: 195, contrast: 135, saturation: 0, flip: videoSettings.flip }, true);
+    }
+  }
+
+  function captureHostSnapshot() {
+    const video = document.getElementById("hostVideo");
+    if (!video || !video.videoWidth) return alert("กรุณาเปิดกล้องก่อนแคปภาพ");
+    saveVideoSnapshot(video, videoSettings, "HOST");
+  }
+
+  function saveVideoSnapshot(video, settings, prefix) {
+    const c = document.createElement("canvas");
+    c.width = video.videoWidth;
+    c.height = video.videoHeight;
+    const ctx = c.getContext("2d");
+    ctx.filter = `brightness(${settings.brightness}%) contrast(${settings.contrast}%) saturate(${settings.saturation}%)`;
+
+    if (settings.flip === "mirror") {
+      ctx.translate(c.width, 0);
+      ctx.scale(-1, 1);
+    } else if (settings.flip === "rotate180") {
+      ctx.translate(c.width, c.height);
+      ctx.rotate(Math.PI);
+    }
+    ctx.drawImage(video, 0, 0, c.width, c.height);
+
+    const a = document.createElement("a");
+    a.download = `NONGKO_${prefix}_${Date.now()}.jpg`;
+    a.href = c.toDataURL("image/jpeg", 0.92);
+    a.click();
+  }
+
+  // ==================== AI PERSON DETECTION (COCO-SSD) ====================
+  function syncAiVisibility() {
+    const showToUsers = document.getElementById("showAiToUsersToggle").checked;
+    connectedClients.forEach(({ conn, role }) => {
+      if (role === "user" && conn && conn.open) {
+        conn.send({ type: "AI_STATUS", running: aiRunning && showToUsers });
+      }
+    });
+  }
+
+  async function toggleHostAI() {
+    if (currentRole !== "admin") return;
+    const btn = document.getElementById("btnToggleAI");
+    const statusEl = document.getElementById("aiStatusText");
+
+    if (aiRunning) {
+      aiRunning = false;
+      clearTimeout(aiLoopTimer);
+      clearCanvas("hostCanvas");
+      lastAiPayload = { count: 0, boxes: [], vw: 640, vh: 480 };
+      document.getElementById("hostCountNow").textContent = "0";
+      document.getElementById("hostPersonPill").textContent = "บุคคล: 0 คน";
+      btn.textContent = "เปิด AI ตรวจจับบุคคล";
+      btn.className = "btn btn-primary";
+      statusEl.textContent = "AI: หยุดการทำงาน";
+      broadcastToAll({ type: "AI_STATUS", running: false });
+      return;
+    }
+
+    if (typeof cocoSsd === "undefined") {
+      statusEl.textContent = "ไม่สามารถโหลดไลบรารี AI ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้า";
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      if (!cocoModel) {
+        statusEl.textContent = "AI: กำลังดาวน์โหลดโมเดลตรวจจับบุคคล (ครั้งแรกประมาณ 5-10 วินาที)...";
+        addHostLog("กำลังโหลดโมเดล AI (COCO-SSD)...");
+        cocoModel = await cocoSsd.load({ base: "lite_mobilenet_v2" });
+        addHostLog("โหลดโมเดล AI สำเร็จ");
+      }
+
+      aiRunning = true;
+      btn.disabled = false;
+      btn.textContent = "ปิด AI ตรวจจับบุคคล";
+      btn.className = "btn btn-danger";
+      statusEl.textContent = "AI: กำลังตรวจจับและนับจำนวนบุคคลแบบเรียลไทม์";
+
+      broadcastToAll({ type: "AI_STATUS", running: true }, true);
+      syncAiVisibility();
+      runAIDetectionLoop();
+    } catch (err) {
+      btn.disabled = false;
+      statusEl.textContent = `โหลด AI ไม่สำเร็จ: ${err.message}`;
+    }
+  }
+
+  async function runAIDetectionLoop() {
+    if (!aiRunning) return;
+    const video = document.getElementById("hostVideo");
+
+    if (video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0 && cocoModel) {
+      try {
+        const minConf = (parseInt(document.getElementById("aiConfSlider").value, 10) || 45) / 100;
+        const predictions = await cocoModel.detect(video);
+        if (!aiRunning) return;
+
+        const people = predictions.filter((p) => p.class === "person" && p.score >= minConf);
+        const count = people.length;
+
+        if (count > maxPersonCount) {
+          maxPersonCount = count;
+          document.getElementById("hostCountMax").textContent = maxPersonCount;
+        }
+        if (count !== lastPersonCount) {
+          addHostLog(`AI ตรวจพบบุคคล: ${count} คน`);
+          lastPersonCount = count;
+        }
+
+        document.getElementById("hostCountNow").textContent = count;
+        document.getElementById("hostPersonPill").textContent = `บุคคล: ${count} คน`;
+
+        const boxes = people.map((p) => ({ bbox: p.bbox, score: p.score }));
+        lastAiPayload = {
+          count,
+          boxes,
+          vw: video.videoWidth,
+          vh: video.videoHeight
+        };
+
+        drawDetectionBoxes("hostCanvas", boxes, video.videoWidth, video.videoHeight, videoSettings.flip);
+
+        const showToUsers = document.getElementById("showAiToUsersToggle").checked;
+        broadcastToAll({ type: "AI_DATA", ...lastAiPayload }, !showToUsers);
+      } catch (_) {}
+    }
+
+    const delayMs = parseInt(document.getElementById("aiIntervalSelect").value, 10) || 300;
+    aiLoopTimer = setTimeout(runAIDetectionLoop, delayMs);
+  }
+
+  function resetMaxCount() {
+    maxPersonCount = 0;
+    document.getElementById("hostCountMax").textContent = "0";
+  }
+
+  // ==================== CUSTOM FOLDER & RECORDING (F:\Digitalcctv) ====================
+  async function pickSaveFolder() {
+    if (currentRole !== "admin") return;
+    if (typeof window.showDirectoryPicker !== "function") {
+      alert("เบราว์เซอร์นี้ไม่รองรับการเลือกโฟลเดอร์โดยตรง กรุณาใช้ Google Chrome หรือ Microsoft Edge บนคอมพิวเตอร์");
+      return;
+    }
+    try {
+      dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+      savedDirHandleCandidate = dirHandle;
+      await saveDirHandleToDB(dirHandle);
+      document.getElementById("folderNameInput").value = dirHandle.name;
+      document.getElementById("btnReconnectFolder").classList.add("hidden");
+      addHostLog(`เลือกโฟลเดอร์เก็บไฟล์แล้ว: ${dirHandle.name}`);
+      await refreshHostFiles();
+    } catch (err) {
+      if (err && err.name !== "AbortError") {
+        alert("เลือกโฟลเดอร์ไม่สำเร็จ: " + err.message);
+      }
+    }
+  }
+
+  function toggleRecording() {
+    if (currentRole !== "admin") return;
+    if (!localStream) return alert("กรุณาเปิดกล้องก่อนเริ่มบันทึก");
+    if (!dirHandle) return alert("กรุณากด 'เลือกโฟลเดอร์เก็บไฟล์' (เช่น F:\\Digitalcctv) ก่อนเริ่มบันทึก");
+    if (typeof MediaRecorder === "undefined") return alert("เบราว์เซอร์นี้ไม่รองรับการบันทึกวิดีโอ");
+
+    const btn = document.getElementById("btnRecord");
+    const recPill = document.getElementById("hostRecPill");
+
+    if (isRecording) {
+      isRecording = false;
+      clearTimeout(recTimer);
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+      }
+      btn.textContent = "เริ่มบันทึก";
+      btn.className = "btn btn-danger";
+      recPill.classList.add("hidden");
+      addHostLog("หยุดการบันทึกวิดีโอแล้ว");
+      return;
+    }
+
+    isRecording = true;
+    btn.textContent = "หยุดบันทึก";
+    btn.className = "btn";
+    recPill.classList.remove("hidden");
+    addHostLog(`เริ่มบันทึกวิดีโอลงโฟลเดอร์: ${dirHandle.name}`);
+    startRecordSegment();
+  }
+
+  function startRecordSegment() {
+    if (!isRecording || !localStream) return;
+
+    const candidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    const mimeType = candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+    const bitrate = parseInt(document.getElementById("recBitrateSelect").value, 10) || 1400000;
+    const chunks = [];
+    const startTime = new Date();
+
+    try {
+      const options = { videoBitsPerSecond: bitrate };
+      if (mimeType) options.mimeType = mimeType;
+      mediaRecorder = new MediaRecorder(localStream, options);
+    } catch (_) {
+      mediaRecorder = new MediaRecorder(localStream);
+    }
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+
+    mediaRecorder.onerror = () => {
+      addHostLog("เกิดข้อผิดพลาดขณะบันทึกวิดีโอ");
+    };
+
+    mediaRecorder.onstop = async () => {
+      if (chunks.length > 0 && dirHandle) {
+        const blob = new Blob(chunks, { type: mimeType || "video/webm" });
+        const pad = (n) => String(n).padStart(2, "0");
+        const fname =
+          `NONGKO_${startTime.getFullYear()}-${pad(startTime.getMonth() + 1)}-${pad(startTime.getDate())}` +
+          `_${pad(startTime.getHours())}-${pad(startTime.getMinutes())}-${pad(startTime.getSeconds())}.webm`;
+
+        try {
+          const fh = await dirHandle.getFileHandle(fname, { create: true });
+          const writable = await fh.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          addHostLog(`บันทึกไฟล์สำเร็จ: ${fname} (${formatBytes(blob.size)})`);
+          await refreshHostFiles();
+        } catch (err) {
+          addHostLog(`บันทึกไฟล์ผิดพลาด: ${err.message}`);
+        }
+      }
+      if (isRecording) startRecordSegment();
+    };
+
+    mediaRecorder.start();
+    const sec = parseInt(document.getElementById("recSegmentSec").value, 10) || 60;
+    recTimer = setTimeout(() => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+      }
+    }, sec * 1000);
+  }
+
+  async function getFolderFiles() {
+    if (!dirHandle) return [];
+    const list = [];
+    try {
+      for await (const entry of dirHandle.values()) {
+        if (entry.kind === "file" && (entry.name.endsWith(".webm") || entry.name.endsWith(".mp4"))) {
+          const file = await entry.getFile();
+          list.push({
+            name: entry.name,
+            size: file.size,
+            lastModified: file.lastModified
+          });
+        }
+      }
+    } catch (_) {}
+    return list.sort((a, b) => b.lastModified - a.lastModified);
+  }
+
+  async function refreshHostFiles() {
+    const container = document.getElementById("hostFileList");
+    container.innerHTML = "";
+    if (!dirHandle) {
+      const msg = document.createElement("div");
+      msg.className = "hint";
+      msg.textContent = "กรุณาเลือกโฟลเดอร์เก็บไฟล์ก่อน";
+      container.appendChild(msg);
+      return;
+    }
+
+    const files = await getFolderFiles();
+    if (files.length === 0) {
+      const msg = document.createElement("div");
+      msg.className = "hint";
+      msg.textContent = `ยังไม่มีไฟล์วิดีโอในโฟลเดอร์ ${dirHandle.name}`;
+      container.appendChild(msg);
+      return;
+    }
+
+    files.forEach((f) => {
+      const row = document.createElement("div");
+      row.className = "file-row";
+
+      const info = document.createElement("div");
+      const nameEl = document.createElement("div");
+      nameEl.className = "file-name";
+      nameEl.textContent = f.name;
+      const metaEl = document.createElement("div");
+      metaEl.className = "file-meta";
+      metaEl.textContent = `${formatBytes(f.size)} · ${new Date(f.lastModified).toLocaleString("th-TH")}`;
+      info.appendChild(nameEl);
+      info.appendChild(metaEl);
+
+      const actions = document.createElement("div");
+      actions.className = "btn-row";
+
+      const playBtn = document.createElement("button");
+      playBtn.className = "btn btn-sm btn-primary";
+      playBtn.textContent = "เล่น";
+      playBtn.onclick = () => playLocalHostFile(f.name);
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn btn-sm";
+      delBtn.textContent = "ลบ";
+      delBtn.onclick = () => deleteLocalHostFile(f.name);
+
+      actions.appendChild(playBtn);
+      actions.appendChild(delBtn);
+
+      row.appendChild(info);
+      row.appendChild(actions);
+      container.appendChild(row);
+    });
+  }
+
+  async function playLocalHostFile(filename) {
+    if (!dirHandle) return;
+    try {
+      const fh = await dirHandle.getFileHandle(filename);
+      const file = await fh.getFile();
+      const player = document.getElementById("hostPlaybackVideo");
+      if (player.src && player.src.startsWith("blob:")) URL.revokeObjectURL(player.src);
+      player.src = URL.createObjectURL(file);
+      player.play().catch(() => {});
+      document.getElementById("hostPlaybackName").textContent = filename;
+    } catch (err) {
+      alert("เปิดไฟล์ไม่สำเร็จ: " + err.message);
+    }
+  }
+
+  async function deleteLocalHostFile(filename) {
+    if (!dirHandle) return;
+    if (!confirm(`ต้องการลบไฟล์ "${filename}" ออกจากเครื่องใช่หรือไม่?`)) return;
+    try {
+      await dirHandle.removeEntry(filename);
+      addHostLog(`ลบไฟล์แล้ว: ${filename}`);
+      await refreshHostFiles();
+    } catch (err) {
+      alert("ลบไฟล์ไม่สำเร็จ: " + err.message);
+    }
+  }
+
+  async function sendFileToAdminRemote(conn, filename) {
+    if (!dirHandle) {
+      conn.send({ type: "FILE_ERROR", message: "ยังไม่ได้เลือกโฟลเดอร์เก็บไฟล์บนเครื่องกล้อง" });
+      return;
+    }
+    try {
+      const fh = await dirHandle.getFileHandle(filename);
+      const file = await fh.getFile();
+      const CHUNK_SIZE = 32 * 1024;
+      const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+
+      conn.send({
+        type: "FILE_START",
+        name: file.name,
+        size: file.size,
+        mime: file.type || "video/webm",
+        totalChunks
+      });
+      addHostLog(`กำลังส่งไฟล์ย้อนหลังให้ Admin: ${filename}`);
+
+      for (let i = 0; i < totalChunks; i++) {
+        if (!conn.open) break;
+        while (conn.dataChannel && conn.dataChannel.bufferedAmount > 1024 * 1024) {
+          await sleep(25);
+        }
+        const start = i * CHUNK_SIZE;
+        const buffer = await file.slice(start, start + CHUNK_SIZE).arrayBuffer();
+        conn.send({ type: "FILE_CHUNK", index: i, data: new Uint8Array(buffer) });
+      }
+
+      if (conn.open) {
+        conn.send({ type: "FILE_END", name: file.name });
+        addHostLog(`ส่งไฟล์ย้อนหลังเสร็จสิ้น: ${filename}`);
+      }
+    } catch (err) {
+      conn.send({ type: "FILE_ERROR", message: "อ่านไฟล์ไม่สำเร็จ: " + err.message });
+    }
+  }
+
+  // ==================== USER VIEWER (NORMAL LIVE VIEW ONLY) ====================
+  function connectAsUser() {
+    if (currentRole !== "user") return;
+    disconnectUser();
+
+    const roomClean = sanitizeRoom(document.getElementById("userRoomId").value);
+    document.getElementById("userRoomId").value = roomClean;
+    const hostId = PEER_PREFIX + roomClean;
+
+    document.getElementById("userStatus").textContent = "สถานะ: กำลังเชื่อมต่อ...";
+
+    userPeer = new Peer(PEER_OPTIONS);
+
+    userPeer.on("call", (call) => {
+      userCall = call;
+      call.answer();
+      call.on("stream", (remoteStream) => {
+        const video = document.getElementById("userVideo");
+        video.srcObject = remoteStream;
+        video.play().catch(() => {});
+        document.getElementById("userPlaceholder").classList.add("hidden");
+        document.getElementById("userLivePill").innerHTML = `<span class="pill-dot live"></span> LIVE`;
+      });
+    });
+
+    userPeer.on("open", () => {
+      userConn = userPeer.connect(hostId, { reliable: true });
+
+      userConn.on("open", () => {
+        userConn.send({ type: "AUTH", accessCode: currentAccessCode });
+      });
+
+      userConn.on("data", (data) => handleUserMessage(data));
+
+      userConn.on("close", () => {
+        document.getElementById("userStatus").textContent = "สถานะ: การเชื่อมต่อสิ้นสุด";
+        document.getElementById("userLivePill").innerHTML = `<span class="pill-dot"></span> ออฟไลน์`;
+      });
+    });
+
+    userPeer.on("error", (err) => {
+      document.getElementById("userStatus").textContent =
+        err.type === "peer-unavailable"
+          ? "ไม่พบกล้องนี้ (ตรวจสอบว่าเครื่องกล้องเปิดออนไลน์อยู่)"
+          : `เชื่อมต่อไม่สำเร็จ (${err.type})`;
+    });
+  }
+
+  function disconnectUser() {
+    if (userCall) { try { userCall.close(); } catch (_) {} userCall = null; }
+    if (userConn) { try { userConn.close(); } catch (_) {} userConn = null; }
+    if (userPeer) { try { userPeer.destroy(); } catch (_) {} userPeer = null; }
+
+    userFlipState = "none";
+    const video = document.getElementById("userVideo");
+    if (video) {
+      video.srcObject = null;
+      video.style.filter = "none";
+      video.style.transform = "none";
+    }
+    clearCanvas("userCanvas");
+    document.getElementById("userPlaceholder").classList.remove("hidden");
+    document.getElementById("btnUserConnect").classList.remove("hidden");
+    document.getElementById("btnUserDisconnect").classList.add("hidden");
+    document.getElementById("userLivePill").innerHTML = `<span class="pill-dot"></span> ออฟไลน์`;
+    document.getElementById("userPersonPill").classList.add("hidden");
+    document.getElementById("userStatus").textContent = "สถานะ: พร้อมเชื่อมต่อ";
+  }
+
+  function handleUserMessage(data) {
+    if (!data || !data.type) return;
+
+    if (data.type === "AUTH_OK") {
+      document.getElementById("btnUserConnect").classList.add("hidden");
+      document.getElementById("btnUserDisconnect").classList.remove("hidden");
+      document.getElementById("userStatus").textContent = "สถานะ: กำลังรับชมภาพสด";
+
+      if (data.visuals) {
+        userFlipState = data.visuals.flip || "none";
+        applyVisualSettingsToVideo(document.getElementById("userVideo"), data.visuals);
+      }
+      if (data.location) {
+        document.getElementById("userLocationText").textContent = "สถานที่: " + formatLocationSummary(data.location);
+        if (data.location.schoolName) {
+          document.getElementById("headerSchoolSub").textContent = data.location.schoolName;
+        }
+      }
+      if (data.aiRunning) {
+        document.getElementById("userPersonPill").classList.remove("hidden");
+        if (data.aiData) {
+          document.getElementById("userPersonPill").textContent = `บุคคล: ${data.aiData.count} คน`;
+        }
+      }
+    }
+
+    if (data.type === "AUTH_FAIL" || data.type === "FORCE_DISCONNECT") {
+      alert(data.message || "ไม่สามารถเข้าชมได้ในขณะนี้");
+      disconnectUser();
+    }
+
+    if (data.type === "VISUALS_UPDATE" && data.visuals) {
+      userFlipState = data.visuals.flip || "none";
+      applyVisualSettingsToVideo(document.getElementById("userVideo"), data.visuals);
+    }
+
+    if (data.type === "LOCATION_UPDATE" && data.location) {
+      document.getElementById("userLocationText").textContent = "สถานที่: " + formatLocationSummary(data.location);
+      if (data.location.schoolName) {
+        document.getElementById("headerSchoolSub").textContent = data.location.schoolName;
+      }
+    }
+
+    if (data.type === "AI_STATUS") {
+      document.getElementById("userPersonPill").classList.toggle("hidden", !data.running);
+      if (!data.running) clearCanvas("userCanvas");
+    }
+
+    if (data.type === "AI_DATA") {
+      const pill = document.getElementById("userPersonPill");
+      pill.classList.remove("hidden");
+      pill.textContent = `บุคคล: ${data.count} คน`;
+      drawDetectionBoxes("userCanvas", data.boxes || [], data.vw, data.vh, userFlipState);
+    }
+  }
+
+  // ==================== ADMIN REMOTE VIEWER ====================
+  function connectAsAdminRemote() {
+    if (currentRole !== "admin") return;
+    disconnectAdminRemote();
+
+    const roomClean = sanitizeRoom(document.getElementById("remoteRoomId").value);
+    document.getElementById("remoteRoomId").value = roomClean;
+    const hostId = PEER_PREFIX + roomClean;
+
+    const statusEl = document.getElementById("remoteStatus");
+    statusEl.className = "status-line";
+    statusEl.textContent = "สถานะ: กำลังเชื่อมต่อในสิทธิ์ Admin...";
+
+    remotePeer = new Peer(PEER_OPTIONS);
+
+    remotePeer.on("call", (call) => {
+      remoteCall = call;
+      call.answer();
+      call.on("stream", (remoteStream) => {
+        const video = document.getElementById("remoteVideo");
+        video.srcObject = remoteStream;
+        video.play().catch(() => {});
+        document.getElementById("remotePlaceholder").classList.add("hidden");
+        document.getElementById("remoteConnPill").textContent = "ออนไลน์ (LIVE)";
+      });
+    });
+
+    remotePeer.on("open", () => {
+      remoteConn = remotePeer.connect(hostId, { reliable: true });
+
+      remoteConn.on("open", () => {
+        remoteConn.send({ type: "AUTH", accessCode: currentAccessCode });
+      });
+
+      remoteConn.on("data", (data) => handleAdminRemoteMessage(data));
+
+      remoteConn.on("close", () => {
+        statusEl.className = "status-line";
+        statusEl.textContent = "สถานะ: การเชื่อมต่อสิ้นสุด";
+        document.getElementById("remoteConnPill").textContent = "ออฟไลน์";
+        document.getElementById("btnRemoteFetchFiles").disabled = true;
+      });
+    });
+
+    remotePeer.on("error", (err) => {
+      statusEl.className = "status-line err";
+      statusEl.textContent =
+        err.type === "peer-unavailable"
+          ? "ไม่พบกล้องนี้ (ตรวจสอบว่าเครื่องคอมเปิดกล้องออนไลน์อยู่)"
+          : `เชื่อมต่อไม่สำเร็จ: ${err.type}`;
+    });
+  }
+
+  function disconnectAdminRemote() {
+    if (remoteCall) { try { remoteCall.close(); } catch (_) {} remoteCall = null; }
+    if (remoteConn) { try { remoteConn.close(); } catch (_) {} remoteConn = null; }
+    if (remotePeer) { try { remotePeer.destroy(); } catch (_) {} remotePeer = null; }
+
+    incomingFileMeta = null;
+    incomingChunks = [];
+    receivedChunkCount = 0;
+
+    const video = document.getElementById("remoteVideo");
+    if (video) video.srcObject = null;
+    clearCanvas("remoteCanvas");
+
+    document.getElementById("remotePlaceholder").classList.remove("hidden");
+    document.getElementById("btnRemoteConnect").classList.remove("hidden");
+    document.getElementById("btnRemoteDisconnect").classList.add("hidden");
+    document.getElementById("btnRemoteFetchFiles").disabled = true;
+    document.getElementById("remoteConnPill").textContent = "ยังไม่เชื่อมต่อ";
+    document.getElementById("remoteProgressWrap").style.display = "none";
+
+    const statusEl = document.getElementById("remoteStatus");
+    if (statusEl) {
+      statusEl.className = "status-line";
+      statusEl.textContent = "สถานะ: พร้อมเชื่อมต่อ";
+    }
+  }
+
+  function handleAdminRemoteMessage(data) {
+    if (!data || !data.type) return;
+
+    if (data.type === "AUTH_OK") {
+      const statusEl = document.getElementById("remoteStatus");
+      statusEl.className = "status-line ok";
+      statusEl.textContent = "สถานะ: เชื่อมต่อสิทธิ์ Admin สำเร็จ";
+      document.getElementById("btnRemoteConnect").classList.add("hidden");
+      document.getElementById("btnRemoteDisconnect").classList.remove("hidden");
+      document.getElementById("btnRemoteFetchFiles").disabled = false;
+
+      if (data.visuals) applyRemoteVisualsUI(data.visuals);
+      if (data.location) {
+        document.getElementById("remoteLocationText").textContent = "สถานที่: " + formatLocationSummary(data.location);
+      }
+      requestRemoteFileList();
+    }
+
+    if (data.type === "AUTH_FAIL") {
+      alert(data.message || "สิทธิ์ Admin ไม่ถูกต้อง");
+      disconnectAdminRemote();
+    }
+
+    if (data.type === "VISUALS_UPDATE" && data.visuals) {
+      applyRemoteVisualsUI(data.visuals);
+    }
+
+    if (data.type === "LOCATION_UPDATE" && data.location) {
+      document.getElementById("remoteLocationText").textContent = "สถานที่: " + formatLocationSummary(data.location);
+    }
+
+    if (data.type === "AI_STATUS" && !data.running) {
+      document.getElementById("remotePersonPill").textContent = "บุคคล: 0 คน";
+      clearCanvas("remoteCanvas");
+    }
+
+    if (data.type === "AI_DATA") {
+      document.getElementById("remotePersonPill").textContent = `บุคคล: ${data.count} คน`;
+      if (showRemoteBoxes) {
+        drawDetectionBoxes("remoteCanvas", data.boxes || [], data.vw, data.vh, remoteFlipState);
+      } else {
+        clearCanvas("remoteCanvas");
+      }
+    }
+
+    if (data.type === "FILE_LIST") {
+      renderRemoteFileList(data.files || [], data.error);
+    }
+
+    if (data.type === "FILE_START") {
+      incomingFileMeta = data;
+      incomingChunks = new Array(data.totalChunks);
+      receivedChunkCount = 0;
+      document.getElementById("btnRemoteDownloadFile").classList.add("hidden");
+      document.getElementById("remoteProgressWrap").style.display = "block";
+      document.getElementById("remoteProgressFill").style.width = "0%";
+      document.getElementById("remotePlaybackStatus").textContent =
+        `กำลังดึงไฟล์ ${data.name} (${formatBytes(data.size)})...`;
+    }
+
+    if (data.type === "FILE_CHUNK" && incomingFileMeta) {
+      incomingChunks[data.index] = data.data;
+      receivedChunkCount++;
+      const pct = Math.min(100, Math.round((receivedChunkCount / incomingFileMeta.totalChunks) * 100));
+      document.getElementById("remoteProgressFill").style.width = `${pct}%`;
+      document.getElementById("remotePlaybackStatus").textContent = `กำลังโหลด ${pct}%`;
+    }
+
+    if (data.type === "FILE_END" && incomingFileMeta) {
+      const blob = new Blob(incomingChunks, { type: incomingFileMeta.mime || "video/webm" });
+      const player = document.getElementById("remotePlaybackVideo");
+      if (remoteLoadedBlobUrl) URL.revokeObjectURL(remoteLoadedBlobUrl);
+      remoteLoadedBlobUrl = URL.createObjectURL(blob);
+      remoteLoadedFileName = incomingFileMeta.name;
+
+      player.src = remoteLoadedBlobUrl;
+      player.play().catch(() => {});
+      document.getElementById("remoteProgressWrap").style.display = "none";
+      document.getElementById("remotePlaybackStatus").textContent = incomingFileMeta.name;
+      document.getElementById("btnRemoteDownloadFile").classList.remove("hidden");
+
+      incomingFileMeta = null;
+      incomingChunks = [];
+    }
+
+    if (data.type === "FILE_ERROR") {
+      alert(data.message);
+      document.getElementById("remoteProgressWrap").style.display = "none";
+      incomingFileMeta = null;
+      incomingChunks = [];
+    }
+  }
+
+  function applyRemoteVisualsUI(visuals) {
+    const v = {
+      brightness: clamp(visuals.brightness, 30, 250, 100),
+      contrast: clamp(visuals.contrast, 50, 200, 100),
+      saturation: clamp(visuals.saturation, 0, 200, 100),
+      flip: ["none", "mirror", "rotate180"].includes(visuals.flip) ? visuals.flip : "none"
+    };
+    remoteFlipState = v.flip;
+
+    document.getElementById("remoteBrightSlider").value = v.brightness;
+    document.getElementById("remoteBrightVal").textContent = `${v.brightness}%`;
+    document.getElementById("remoteContrastSlider").value = v.contrast;
+    document.getElementById("remoteContrastVal").textContent = `${v.contrast}%`;
+    document.getElementById("remoteSatSlider").value = v.saturation;
+    document.getElementById("remoteSatVal").textContent = `${v.saturation}%`;
+    document.getElementById("remoteFlipSelect").value = v.flip;
+
+    applyVisualSettingsToVideo(document.getElementById("remoteVideo"), v);
+    applyVisualSettingsToVideo(document.getElementById("remotePlaybackVideo"), { ...v, flip: "none" });
+  }
+
+  function sendRemoteVisuals() {
+    const visuals = {
+      brightness: clamp(document.getElementById("remoteBrightSlider").value, 30, 250, 100),
+      contrast: clamp(document.getElementById("remoteContrastSlider").value, 50, 200, 100),
+      saturation: clamp(document.getElementById("remoteSatSlider").value, 0, 200, 100),
+      flip: document.getElementById("remoteFlipSelect").value || "none"
+    };
+    applyRemoteVisualsUI(visuals);
+    if (remoteConn && remoteConn.open) {
+      remoteConn.send({ type: "SET_VISUALS", visuals });
+    }
+  }
+
+  function applyRemotePreset(preset) {
+    const flip = document.getElementById("remoteFlipSelect").value || "none";
+    let next = { brightness: 100, contrast: 100, saturation: 100, flip };
+    if (preset === "bright") next = { brightness: 165, contrast: 110, saturation: 100, flip };
+    if (preset === "night") next = { brightness: 195, contrast: 135, saturation: 0, flip };
+    applyRemoteVisualsUI(next);
+    if (remoteConn && remoteConn.open) {
+      remoteConn.send({ type: "SET_VISUALS", visuals: next });
+    }
+  }
+
+  function requestRemoteFileList() {
+    if (!remoteConn || !remoteConn.open) return;
+    document.getElementById("remoteFileList").innerHTML = `<div class="hint">กำลังโหลดรายการไฟล์...</div>`;
+    remoteConn.send({ type: "LIST_FILES" });
+  }
+
+  function renderRemoteFileList(files, errorMsg) {
+    const box = document.getElementById("remoteFileList");
+    box.innerHTML = "";
+    if (errorMsg) {
+      const msg = document.createElement("div");
+      msg.className = "hint";
+      msg.textContent = errorMsg;
+      box.appendChild(msg);
+      return;
+    }
+    if (files.length === 0) {
+      const msg = document.createElement("div");
+      msg.className = "hint";
+      msg.textContent = "ยังไม่มีไฟล์วิดีโอที่บันทึกไว้";
+      box.appendChild(msg);
+      return;
+    }
+
+    files.forEach((f) => {
+      const row = document.createElement("div");
+      row.className = "file-row";
+
+      const info = document.createElement("div");
+      const nameEl = document.createElement("div");
+      nameEl.className = "file-name";
+      nameEl.textContent = f.name;
+      const metaEl = document.createElement("div");
+      metaEl.className = "file-meta";
+      metaEl.textContent = `${formatBytes(f.size)} · ${new Date(f.lastModified).toLocaleString("th-TH")}`;
+      info.appendChild(nameEl);
+      info.appendChild(metaEl);
+
+      const btn = document.createElement("button");
+      btn.className = "btn btn-sm btn-primary";
+      btn.textContent = "ดูย้อนหลัง";
+      btn.onclick = () => {
+        if (incomingFileMeta) return alert("กำลังโหลดไฟล์ก่อนหน้าอยู่ กรุณารอสักครู่");
+        if (remoteConn && remoteConn.open) {
+          remoteConn.send({ type: "GET_FILE", name: f.name });
+        }
+      };
+
+      row.appendChild(info);
+      row.appendChild(btn);
+      box.appendChild(row);
+    });
+  }
+
+  function toggleRemoteBoxes() {
+    showRemoteBoxes = !showRemoteBoxes;
+    document.getElementById("btnRemoteBoxes").textContent = showRemoteBoxes ? "ซ่อนกรอบ AI" : "แสดงกรอบ AI";
+    if (!showRemoteBoxes) clearCanvas("remoteCanvas");
+  }
+
+  function captureRemoteSnapshot() {
+    const video = document.getElementById("remoteVideo");
+    if (!video || !video.videoWidth) return alert("ยังไม่มีภาพสดให้บันทึก");
+    const settings = {
+      brightness: clamp(document.getElementById("remoteBrightSlider").value, 30, 250, 100),
+      contrast: clamp(document.getElementById("remoteContrastSlider").value, 50, 200, 100),
+      saturation: clamp(document.getElementById("remoteSatSlider").value, 0, 200, 100),
+      flip: remoteFlipState
+    };
+    saveVideoSnapshot(video, settings, "REMOTE");
+  }
+
+  function downloadRemoteLoadedVideo() {
+    if (!remoteLoadedBlobUrl) return;
+    const a = document.createElement("a");
+    a.href = remoteLoadedBlobUrl;
+    a.download = remoteLoadedFileName || `NONGKO_PLAYBACK_${Date.now()}.webm`;
+    a.click();
+  }
+</script>
+</body>
+</html>
